@@ -497,4 +497,15 @@ if not df_bookings.empty:
                 "Status/Notes": "🟢 Active & Secured"
             }
                 
-        formatted
+        formatted_data = display_board.apply(format_row, axis=1, result_type="expand")
+        formatted_data = formatted_data.sort_values(by="Date")
+        
+        st.dataframe(
+            formatted_data[["Date", "Time Slot", "Room", "Booked By", "Purpose", "Status/Notes"]], 
+            use_container_width=True, 
+            hide_index=True
+        )
+    else:
+        st.info("No active schedules booked for today onwards.")
+else:
+    st.info("System database is empty.")
