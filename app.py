@@ -106,14 +106,18 @@ def get_active_validations_df(df):
         return df.copy()
     check_board = df.copy()
     def quick_clean(d):
-        try:
-            d_str = str(d).strip()
-            if "/" in d_str:
-                return datetime.strptime(d_str, "%d/%m/%Y").strftime("%Y-%m-%d")
-            return datetime.strptime(d_str, "%Y-%m-%d").strftime("%Y-%m-%d")
-        except Exception:
-            return str(d)
+        d_str = str(d).strip()
+        for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y"):
+            try:
+                return datetime.strptime(d_str, fmt).strftime("%Y-%m-%d")
+            except ValueError:
+                continue
+        return d_str
     check_board["Date"] = check_board["Date"].apply(quick_clean)
+    if "Room" in check_board.columns:
+        check_board["Room"] = check_board["Room"].astype(str).str.strip()
+    if "Status" in check_board.columns:
+        check_board["Status"] = check_board["Status"].astype(str).str.strip()
     return check_board
 
 def filter_valid_bookings(df):
@@ -175,7 +179,7 @@ if not is_kiosk:
                 if not room_active.empty:
                     for _, b_row in room_active.iterrows():
                         try:
-                            ex_start, ex_end = b_row["Time Slot"].split(" - ")
+                            ex_start, ex_end = [part.strip() for part in b_row["Time Slot"].split("-")]
                             s_idx = time_options.index(ex_start)
                             e_idx = time_options.index(ex_end)
                             target_idx = time_options.index(t_slot)
@@ -251,7 +255,7 @@ if not is_kiosk:
                             
                             for _, row in existing_room_bookings.iterrows():
                                 try:
-                                    ex_start, ex_end = row["Time Slot"].split(" - ")
+                                    ex_start, ex_end = [part.strip() for part in row["Time Slot"].split("-")]
                                     if start_idx < time_options.index(ex_end) and end_idx > time_options.index(ex_start):
                                         clashed_dates.append(current_date_str)
                                         clashed_info.append(f"{current_date_str} ({row['Booked By']})")
@@ -370,19 +374,19 @@ if not is_kiosk:
                         else:
                             is_clashed = False
                             if not df_bookings.empty and "Status" in df_bookings.columns:
-                                clash_filter = df_bookings[
-                                    ((df_bookings["Date"] == new_date_str) | (df_bookings["Date"] == new_date.strftime("%Y-%m-%d"))) & 
-                                    (df_bookings["Room"] == new_room) & 
-                                    (df_bookings["Status"].str.lower() == "confirmed")
+                                active_validations = get_active_validations_df(df_bookings)
+                                clash_filter = active_validations[
+                                    ((active_validations["Date"] == new_date_str) | (active_validations["Date"] == new_date.strftime("%Y-%m-%d"))) & 
+                                    (active_validations["Room"] == new_room) & 
+                                    (active_validations["Status"].str.lower() == "confirmed")
                                 ]
                                 for _, row in clash_filter.iterrows():
                                     try:
-                                        if (selected_meeting_row["Date"] == row["Date"] and 
-                                            selected_meeting_row["Room"] == new_room and 
+                                        if (selected_meeting_row["Room"] == new_room and 
                                             selected_meeting_row["Time Slot"] == row["Time Slot"]):
                                             continue
                                             
-                                        ex_start, ex_end = row["Time Slot"].split(" - ")
+                                        ex_start, ex_end = [part.strip() for part in row["Time Slot"].split("-")]
                                         if new_start_idx < time_options.index(ex_end) and new_end_idx > time_options.index(ex_start):
                                             is_clashed = True
                                             clashed_by = row["Booked By"]
