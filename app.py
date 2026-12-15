@@ -115,7 +115,9 @@ def get_active_validations_df(df):
         return d_str
     check_board["Date"] = check_board["Date"].apply(quick_clean)
     if "Room" in check_board.columns:
-        check_board["Room"] = check_board["Room"].astype(str).str.strip()
+        check_board["Room"] = check_board["Room"].astype(str).str.strip().replace({
+            "Meeting Room SOM": "Main Meeting Room SOM"
+        })
     if "Status" in check_board.columns:
         check_board["Status"] = check_board["Status"].astype(str).str.strip()
     return check_board
@@ -456,6 +458,7 @@ if not df_bookings.empty:
             status = str(row["Status"]).strip().lower()
             purpose_text = str(row["Purpose"])
             row_date = str(row["Date"])
+            room_name = "Main Meeting Room SOM" if str(row["Room"]).strip() == "Meeting Room SOM" else str(row["Room"]).strip()
 
             if "[RESCHED_TO:" in purpose_text:
                 target_date = purpose_text.split("[RESCHED_TO:")[1].replace("]", "").strip()
@@ -469,7 +472,7 @@ if not df_bookings.empty:
                 return {
                     "Date": f"~~{row_date}~~", 
                     "Time Slot": f"~~{row['Time Slot']}~~", 
-                    "Room": f"~~{row['Room']}~~", 
+                    "Room": f"~~{room_name}~~", 
                     "Booked By": f"~~{row['Booked By']}~~", 
                     "Purpose": clean_purpose, 
                     "Status/Notes": f"🔄 Rescheduled to {target_date}"
@@ -479,7 +482,7 @@ if not df_bookings.empty:
                 return {
                     "Date": f"~~{row_date}~~", 
                     "Time Slot": f"~~{row['Time Slot']}~~", 
-                    "Room": f"~~{row['Room']}~~", 
+                    "Room": f"~~{room_name}~~", 
                     "Booked By": f"~~{row['Booked By']}~~", 
                     "Purpose": purpose_text, 
                     "Status/Notes": "❌ Cancelled & Now Open"
@@ -488,21 +491,10 @@ if not df_bookings.empty:
             return {
                 "Date": row_date, 
                 "Time Slot": row["Time Slot"], 
-                "Room": row["Room"], 
+                "Room": room_name, 
                 "Booked By": row["Booked By"], 
                 "Purpose": purpose_text, 
                 "Status/Notes": "🟢 Active & Secured"
             }
                 
-        formatted_data = display_board.apply(format_row, axis=1, result_type="expand")
-        formatted_data = formatted_data.sort_values(by="Date")
-        
-        st.dataframe(
-            formatted_data[["Date", "Time Slot", "Room", "Booked By", "Purpose", "Status/Notes"]], 
-            use_container_width=True, 
-            hide_index=True
-        )
-    else:
-        st.info("No active schedules booked for today onwards.")
-else:
-    st.info("System database is empty.")
+        formatted
